@@ -210,7 +210,7 @@ function plannedSet(e,j){
   const recovered=!readinessLow()&&pw>=2&&pw!==7&&known&&minRir>=Math.max(previousTarget,rir);
   if(!e.mobility&&timed&&!readinessLow()&&pw>=2&&pw!==7){reps=Math.min(hi,reps+5);if(e.side)right=Math.min(hi,right+5);source="Progressão de tempo"}
   else if(!timed&&!e.mobility&&recovered){
-   if(allTop&&same&&resistance&&kg>0){const increment=e.id==="bench"||e.id==="rdl"?2.5:e.id.includes("bag")||e.id==="hipthrust"||e.id==="pulluphome"||["incline","rowchestdb","curldb","lateral","bottle"].includes(e.id)?1:2.5;kg+=increment;reps=lo;if(e.side)right=lo;source="Progressão sugerida · confira carga disponível"}
+   if(allTop&&same&&resistance&&kg>0){const increment=e.id==="bench"||e.id==="rdl"?2.5:e.id.includes("bag")||e.id==="hipthrust"||e.id==="pulluphome"||["incline","rowchestdb","curldb","lateral","bottle"].includes(e.id)?1:2.5;if(increment<=kg*.1){kg+=increment;reps=lo;if(e.side)right=lo;source="Progressão sugerida · confira carga disponível"}else{source="Topo da faixa · mantenha ou use incremento menor"}}
    else if(!allTop){reps=Math.min(hi,reps+1);if(e.side)right=Math.min(hi,right+1);source="Progressão de reps"}
   }
   if(readinessLow()||known&&minRir<rir){reps=lo;if(e.side)right=lo;source="Recuperação · mantenha ou reduza carga"}
