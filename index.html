@@ -73,7 +73,21 @@ html[data-motion=off] #screen.screen-enter>*,html[data-motion=off] #screen.day-e
 html[data-motion=off] #screen.nav-forward,html[data-motion=off] #screen.nav-backward,html[data-motion=off] #screen.date-forward>.card:first-child,html[data-motion=off] #screen.date-backward>.card:first-child,html[data-motion=off] #exercise-focus.nav-exercise-forward,html[data-motion=off] #exercise-focus.nav-exercise-backward{animation:none!important}
 html[data-motion=off] #nav .tab-slider,html[data-motion=off] #nav .tab-rail button,html[data-motion=off] #nav .tab-rail button svg{transition:none!important}
 html[data-motion=off] #nav .tab-rail button.active svg,html[data-motion=off] #nav .tab-rail button:active svg{transform:none}
-</style></head><body><main><header class="brand"><div class="brandmark"><div><span class="jp" lang="ja">プロジェクト五十六</span><h1>PROJETO <em>56</em></h1><small>PROJECT TOJI / 08</small><span class="brand-sub">56 dias · 8 semanas de evolução</span></div></div><span class="edition" lang="ja">東京</span></header><div id="selector" class="card"></div><div id="screen"></div></main><nav id="nav"></nav><div id="toast" role="status"></div><div id="reward-pop" role="status" aria-live="polite" hidden></div><div id="reward-petals" aria-hidden="true"></div>
+
+/* V8.4 — actual outgoing/incoming page transitions */
+html,body{overflow-x:clip}
+#screen.nav-forward,#screen.nav-backward{animation:none}
+#screen.nav-page-in{animation:tokyoPageIn .40s cubic-bezier(.22,.75,.25,1) both}
+@keyframes tokyoPageIn{from{opacity:0;transform:translate3d(var(--page-enter,48px),0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.nav-outgoing-mask{position:fixed;overflow:hidden;pointer-events:none;z-index:5;contain:layout paint}
+.nav-outgoing-mask>.nav-outgoing{position:absolute;margin:0;pointer-events:none;animation:tokyoPageOut .27s cubic-bezier(.35,0,.6,1) both}
+@keyframes tokyoPageOut{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(var(--page-exit,-48px),0,0)}}
+#nav .tab-slider{left:var(--tab-left,0%);transform:none;transition:left .38s cubic-bezier(.22,.8,.22,1)}
+#nav .tab-rail button{transition:color .22s ease,transform .14s ease}
+#nav .tab-rail button.active svg{transform:translateY(-2px) scale(1.12)}
+@media(prefers-reduced-motion:reduce){#screen.nav-page-in,.nav-outgoing-mask>.nav-outgoing{animation:none!important}.nav-outgoing-mask{display:none!important}#nav .tab-slider{transition:none!important}}
+html[data-motion=off] #screen.nav-page-in,html[data-motion=off] .nav-outgoing-mask>.nav-outgoing{animation:none!important}html[data-motion=off] .nav-outgoing-mask{display:none!important}
+</style></head><body><main><header class="brand"><div class="brandmark"><div><span class="jp" lang="ja">プロジェクト五十六</span><h1>PROJETO <em>56</em></h1><small>PROJECT TOJI / V8.4</small><span class="brand-sub">56 dias · 8 semanas de evolução</span></div></div><span class="edition" lang="ja">東京</span></header><div id="selector" class="card"></div><div id="screen"></div></main><nav id="nav"></nav><div id="toast" role="status"></div><div id="reward-pop" role="status" aria-live="polite" hidden></div><div id="reward-petals" aria-hidden="true"></div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -157,7 +171,26 @@ function xp(){let n=0;for(let a=0;a<8;a++)for(let b=0;b<7;b++){let m=state.missi
 function rank(x){return ["E","D","C","B","A","S"][Math.min(5,Math.floor(x/1000))]}
 const tabItems=[["home","Início"],["work","Treino"],["diet","Dieta"],["stats","Evolução"],["about","Plano"]];
 function setDay(a,b){const before=w*7+d,after=a*7+b;w=a;d=b;focusDay="";render(after===before?"":after>before?"date-forward":"date-backward")}
-function go(t){const before=tabItems.findIndex(x=>x[0]===tab),after=tabItems.findIndex(x=>x[0]===t);if(after<0||before===after)return;tab=t;window.scrollTo(0,0);render(after>before?"nav-forward":"nav-backward")}
+
+let navGhost=null,navCleanup=0;
+function clearNavGhost(){if(navGhost){navGhost.remove();navGhost=null}clearTimeout(navCleanup)}
+function captureOutgoing(direction){
+ clearNavGhost();
+ if(!motionAllowed()||!document.createElement||!document.body||window.scrollY>20)return;
+ const screen=$("screen");if(!screen?.cloneNode||!screen.getBoundingClientRect)return;
+ const rect=screen.getBoundingClientRect(),bottom=Math.min(rect.bottom,window.innerHeight||rect.bottom),top=Math.max(0,rect.top);
+ if(rect.width<=0||bottom-top<20)return;
+ const mask=document.createElement("div");mask.className="nav-outgoing-mask";mask.setAttribute("aria-hidden","true");mask.inert=true;
+ Object.assign(mask.style,{left:rect.left+"px",top:top+"px",width:rect.width+"px",height:(bottom-top)+"px"});
+ const copy=screen.cloneNode(true);copy.removeAttribute("id");copy.className="nav-outgoing";copy.inert=true;
+ for(const node of copy.querySelectorAll("[id]"))node.removeAttribute("id");
+ Object.assign(copy.style,{left:"0px",top:(rect.top-top)+"px",width:rect.width+"px"});
+ copy.style.setProperty("--page-exit",(-direction*48)+"px");
+ mask.appendChild(copy);document.body.appendChild(mask);navGhost=mask;
+ navCleanup=setTimeout(()=>{if(navGhost===mask)clearNavGhost()},300);
+}
+function go(t){const before=tabItems.findIndex(x=>x[0]===tab),after=tabItems.findIndex(x=>x[0]===t);if(after<0||before===after)return;const direction=after>before?1:-1;captureOutgoing(direction);tab=t;window.scrollTo(0,0);render(direction>0?"nav-forward":"nav-backward")}
+
 function checkbox(f,label,points){return '<label class="mission"><input type="checkbox" '+(state.missions[dk()]?.[f]?"checked":"")+' onchange="mission(\''+f+'\',this.checked)"><span>'+label+'</span><b class="xp">'+points+'</b></label>'}
 function progressDay(ww=w,dd=d){let total=0,done=0;for(const e of plan[dd].ex)for(let j=0;j<sets(e,ww,dd);j++){total++;if(rec(e,j,ww,dd).ok)done++}return {total,done}}
 function finishedDay(a,b){return session(a,b)||!!state.missions[a+"-"+b]?.adapted}
@@ -239,16 +272,16 @@ function navIcon(t){const paths={home:'<path d="M3 10 12 3l9 7v10H3z"/><path d="
 function motionAllowed(){return state.rewardMotion!==false&&!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}
 function toggleMotion(){state.rewardMotion=state.rewardMotion===false;save();render()}
 function readProgress(root){const result={};if(!root?.querySelectorAll)return result;for(const el of root.querySelectorAll("progress[aria-label]")){const label=el.getAttribute("aria-label");if(label)result[label]=el.value}return result}
-function animateScreen(screen,motion,previous){if(!screen?.classList)return;screen.classList.remove("screen-enter","day-enter","nav-forward","nav-backward","date-forward","date-backward");if(!motionAllowed())return;if(["nav-forward","nav-backward","date-forward","date-backward"].includes(motion)){void screen.offsetWidth;screen.classList.add(motion)}if(motion==="exercise-forward"||motion==="exercise-backward")$("exercise-focus")?.classList?.add("nav-"+motion);if(motion||!screen.querySelectorAll||!window.requestAnimationFrame)return;for(const el of screen.querySelectorAll("progress[aria-label]")){const label=el.getAttribute("aria-label"),to=el.value,from=previous[label];if(!Number.isFinite(from)||from===to||from>el.max)continue;el.value=from;let start=null;function frame(t){if(!el.isConnected)return;if(start===null)start=t;const p=Math.min(1,(t-start)/300);el.value=from+(to-from)*(1-Math.pow(1-p,3));if(p<1)window.requestAnimationFrame(frame)}window.requestAnimationFrame(frame)}}
+function animateScreen(screen,motion,previous){if(!screen?.classList)return;screen.classList.remove("screen-enter","day-enter","nav-forward","nav-backward","date-forward","date-backward","nav-page-in");if(!motionAllowed()){clearNavGhost();return}if(motion==="nav-forward"||motion==="nav-backward"){screen.style.setProperty?.("--page-enter",motion==="nav-forward"?"48px":"-48px");void screen.offsetWidth;screen.classList.add("nav-page-in")}else if(motion==="date-forward"||motion==="date-backward"){void screen.offsetWidth;screen.classList.add(motion)}if(motion==="exercise-forward"||motion==="exercise-backward")$("exercise-focus")?.classList?.add("nav-"+motion);if(motion||!screen.querySelectorAll||!window.requestAnimationFrame)return;for(const el of screen.querySelectorAll("progress[aria-label]")){const label=el.getAttribute("aria-label"),to=el.value,from=previous[label];if(!Number.isFinite(from)||from===to||from>el.max)continue;el.value=from;let start=null;function frame(t){if(!el.isConnected)return;if(start===null)start=t;const p=Math.min(1,(t-start)/300);el.value=from+(to-from)*(1-Math.pow(1-p,3));if(p<1)window.requestAnimationFrame(frame)}window.requestAnimationFrame(frame)}}
 let petalTimer=0;
 function burstPetals(){const box=$("reward-petals");if(!box||!motionAllowed())return;clearTimeout(petalTimer);const offsets=[[-115,85],[-88,128],[-52,110],[-25,150],[28,130],[56,100],[95,143],[120,90],[-134,155],[132,169],[-73,175],[79,190]];box.innerHTML=offsets.map(([x,y],i)=>'<i style="--dx:'+x+'px;--dy:'+y+'px;--rot:'+(i%2?1:-1)*(90+i*22)+'deg;--delay:'+(i%4)*45+'ms"></i>').join("");petalTimer=setTimeout(()=>{box.innerHTML=""},1450)}
 
 
 function renderTabs(){
  const nav=$("nav"),idx=tabItems.findIndex(x=>x[0]===tab);
- if(!nav.querySelector||!nav.querySelector(".tab-rail"))nav.innerHTML='<div class="tab-rail" style="--tab-index:'+idx+'"><div class="tab-slider" aria-hidden="true"></div>'+tabItems.map(([t,n])=>'<button data-tab="'+t+'" class="'+(tab===t?"active":"")+'" aria-current="'+(tab===t?"page":"false")+'" onclick="go(\''+t+'\')">'+navIcon(t)+'<span>'+n+'</span></button>').join("")+'</div>';
+ if(!nav.querySelector||!nav.querySelector(".tab-rail"))nav.innerHTML='<div class="tab-rail" style="--tab-index:'+idx+';--tab-left:'+(idx*20)+'%"><div class="tab-slider" aria-hidden="true"></div>'+tabItems.map(([t,n])=>'<button data-tab="'+t+'" class="'+(tab===t?"active":"")+'" aria-current="'+(tab===t?"page":"false")+'" onclick="go(\''+t+'\')">'+navIcon(t)+'<span>'+n+'</span></button>').join("")+'</div>';
  const rail=nav.querySelector?.(".tab-rail");if(!rail)return;
- rail.style.setProperty("--tab-index",String(idx));
+ rail.style.setProperty("--tab-index",String(idx));rail.style.setProperty("--tab-left",(idx*20)+"%");
  for(const button of rail.querySelectorAll("button[data-tab]")){const selected=button.dataset.tab===tab;button.classList.toggle("active",selected);button.setAttribute("aria-current",selected?"page":"false")}
 }
 
